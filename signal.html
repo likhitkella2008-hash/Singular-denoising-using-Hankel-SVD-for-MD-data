@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Signal Denoising App</title>
+
+<style>
+body {
+    margin:0;
+    font-family: Arial;
+    background:#111;
+    color:white;
+    text-align:center;
+}
+
+.container {
+    width:100%;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+.card {
+    background:#1e1e1e;
+    padding:20px;
+    border-radius:10px;
+    width:90%;
+    max-width:900px;
+}
+
+button {
+    margin:10px;
+    padding:10px;
+    border:none;
+    border-radius:5px;
+    background:#007bff;
+    color:white;
+}
+
+canvas {
+    background:white;
+    margin-top:20px;
+    border-radius:5px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="card">
+
+<h1>Signal Denoising Tool</h1>
+
+<input type="file" id="fileInput"><br>
+
+<button onclick="process()">Process Signal</button>
+<button onclick="download()">Download Clean</button>
+
+<h3 id="status">Waiting for input...</h3>
+
+<canvas id="graph1" width="800" height="200"></canvas>
+<canvas id="graph2" width="800" height="200"></canvas>
+
+</div>
+</div>
+
+<script>
+
+let rawData = [];
+let denoised = [];
+
+// ===== LOAD FILE =====
+document.getElementById("fileInput").addEventListener("change", function(e){
+    let file = e.target.files[0];
+    let reader = new FileReader();
+
+    reader.onload = function(event){
+
+        let values = event.target.result.split(/[\s,]+/);
+
+        rawData = [];
+
+        for(let v of values){
+            let num = parseFloat(v);
+            if(!isNaN(num)){
+                rawData.push(num);
+            }
+        }
+
+        document.getElementById("status").innerText =
+            "Loaded " + rawData.length + " values ✅";
+    };
+
+    reader.readAsText(file);
+});
+
+// ===== PROCESS =====
+function process(){
+
+    if(rawData.length === 0){
+        alert("Upload file first!");
+        return;
+    }
+
+    denoised = [];
+
+    for(let i=0;i<rawData.length;i++){
+        let sum = 0, count = 0;
+
+        for(let j=-5;j<=5;j++){
+            let idx = i + j;
+            if(idx >= 0 && idx < rawData.length){
+                sum += rawData[idx];
+                count++;
+            }
+        }
+
+        denoised.push(sum / count);
+    }
+
+    document.getElementById("status").innerText = "Showing Results 🚀";
+
+    draw("graph1", rawData, "red");   // INPUT WAVE
+    draw("graph2", denoised, "blue"); // OUTPUT WAVE
+}
+
+// ===== DRAW WITH VALUES =====
+function draw(id, data, color){
+
+    let canvas = document.getElementById(id);
+    let ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    let padding = 40;
+
+    let min = Math.min(...data);
+    let max = Math.max(...data);
+    if(max === min) max = min + 1;
+
+    // AXES
+    ctx.strokeStyle = "black";
+
+    ctx.beginPath();
+    ctx.moveTo(padding, canvas.height - padding);
+    ctx.lineTo(canvas.width - padding, canvas.height - padding);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(padding, padding);
+    ctx.lineTo(padding, canvas.height - padding);
+    ctx.stroke();
+
+    // VALUES
+    ctx.fillStyle = "black";
+    ctx.font = "10px Arial";
+
+    let step = Math.floor(data.length / 10);
+    if(step < 1) step = 1;
+
+    // X values
+    for(let i=0; i<data.length; i+=step){
+        let x = padding + i * ((canvas.width - 2*padding) / data.length);
+        ctx.fillText(i, x, canvas.height - 5);
+    }
+
+    // Y values
+    for(let i=0; i<=5; i++){
+        let value = min + (i/5)*(max - min);
+        let y = canvas.height - padding - i*(canvas.height-2*padding)/5;
+        ctx.fillText(value.toFixed(2), 5, y);
+    }
+
+    // SIGNAL
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+
+    for(let i=0;i<data.length;i++){
+
+        let x = padding + i * ((canvas.width - 2*padding) / data.length);
+
+        let y = (data[i] - min) / (max - min);
+        y = canvas.height - padding - y * (canvas.height - 2*padding);
+
+        if(i===0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+    }
+
+    ctx.stroke();
+}
+
+// ===== DOWNLOAD =====
+function download(){
+    let blob = new Blob([denoised.join("\n")], {type:"text/plain"});
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "clean_signal.txt";
+    a.click();
+}
+
+</script>
+
+</body>
+</html>
